@@ -1,3 +1,9 @@
+/* ==========================================
+   LOJA PONTO CERTO
+   FRONTEND - JAVASCRIPT COMPLETO
+========================================== */
+
+
 // ==========================================
 // BLOCO A - ELEMENTOS E VARIÁVEIS
 // ==========================================
@@ -106,7 +112,7 @@ async function carregarProdutos() {
             // DADOS DO PRODUTO
             celula(tr, p.codigo);
             celula(tr, p.nome);
-            celula(tr, Number(p.preco).toFixed(2));
+            celula(tr, `R$ ${Number(p.preco).toFixed(2)}`);
             celula(tr, p.quantidade);
             celula(tr, p.categoria);
 
@@ -339,20 +345,24 @@ document.querySelector("#atualizar").addEventListener(
 // ==========================================
 
 async function iniciar() {
-
     try {
-
-        // CARREGAR CATEGORIAS
         await carregarCategorias();
-
-        // CARREGAR PRODUTOS
         await carregarProdutos();
-
     } catch (erro) {
-
         avisar(`Erro ao iniciar: ${erro.message}`);
     }
 }
+
+document.addEventListener("usuario-logou", () => {
+    cancelarEdicao();
+    iniciar();
+});
+
+document.addEventListener("usuario-saiu", () => {
+    cancelarEdicao();
+    corpo.replaceChildren();
+    avisar("");
+});
 
 // EXECUTAR AO ABRIR A PÁGINA
 iniciar();
