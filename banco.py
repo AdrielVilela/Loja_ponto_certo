@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 RAIZ = Path(__file__).resolve().parent
 load_dotenv(RAIZ / '.env')
  
- 
+ # ja editei Rafael
 def conectar():
     return mysql.connector.connect(
         host=os.getenv('MYSQL_HOST', '127.0.0.1'),
