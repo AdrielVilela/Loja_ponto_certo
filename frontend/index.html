@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Loja Ponto Certo</title>
+    <link rel="stylesheet" href="/app/style.css">
+    <script src="/app/app.js" defer></script>
+</head>
+<body>
+    <main class="container">
+        <header>
+            <h1>Loja Ponto Certo</h1>
+            <p>Cadastro e controle de produtos</p>
+        </header>
+        <section class="painel">
+            <h2 id="titulo-form">Cadastrar produto</h2>
+            <form id="form-produto">
+                <label>Código
+                    <input id="codigo" type="number" min="1" required>
+                </label>
+                <label>Nome
+                    <input id="nome" type="text" maxlength="120" required>
+                </label>
+                <label>Preço (R$)
+                    <input id="preco" type="number" min="0.01"
+                           step="0.01" required>
+                </label>
+                <label>Quantidade
+                    <input id="quantidade" type="number" min="0"
+                           step="1" required>
+                </label>
+                <label>Categoria
+                    <select id="categoria_codigo" required></select>
+                </label>
+                <div class="acoes-form">
+                    <button type="submit" id="salvar">Cadastrar</button>
+                    <button type="button" id="cancelar">Cancelar edição</button>
+                </div>
+            </form>
+        </section>
+        <section class="painel">
+            <div class="linha-titulo">
+                <h2>Produtos cadastrados</h2>
+                <button id="atualizar" type="button">Atualizar lista</button>
+            </div>
+            <p id="mensagem" role="status">Carregando...</p>
+            <div class="tabela-rolagem">
+                <table>
+                    <thead><tr>
+                        <th>Código</th><th>Produto</th><th>Preço</th>
+                        <th>Qtd.</th><th>Categoria</th><th>Ações</th>
+                    </tr></thead>
+                    <tbody id="corpo-produtos"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</body>
+</html>
