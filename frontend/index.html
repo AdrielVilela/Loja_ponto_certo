@@ -1,62 +1,181 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Loja Ponto Certo</title>
     <link rel="stylesheet" href="/app/style.css">
+    <link rel="stylesheet" href="/app/login.css">
+    <script src="/app/login.js" defer></script>
     <script src="/app/app.js" defer></script>
-</head>
-<body>
 
-    <!-- Pessoal a pagina de login sumiu ? -->
+</head>
+
+<body>
     <main class="container">
         <header>
             <h1>Loja Ponto Certo</h1>
             <p>Cadastro e controle de produtos</p>
+
+            <!-- Exibido quando o usuário estiver logado -->
+            <div id="sessao-ativa" class="sessao-ativa" hidden>
+                <span id="identificacao" class="badge-usuario"></span>
+                <button id="sair" type="button">Sair</button>
+            </div>
         </header>
-        <section class="painel">
-            <h2 id="titulo-form">Cadastrar produto</h2>
-            <form id="form-produto">
-                <label>Código
-                    <input id="codigo" type="number" min="1" required>
+
+        <!-- PAINEL DE LOGIN -->
+        <section class="painel" id="painel-login">
+            <h2>Acessar sistema</h2>
+            <form id="form-login">
+                <label>Usuário
+                    <input id="login-usuario" type="text" autocomplete="username" required
+                        placeholder="Digite seu usuário">
                 </label>
-                <label>Nome
-                    <input id="nome" type="text" maxlength="120" required>
-                </label>
-                <label>Preço (R$)
-                    <input id="preco" type="number" min="0.01"
-                           step="0.01" required>
-                </label>
-                <label>Quantidade
-                    <input id="quantidade" type="number" min="0"
-                           step="1" required>
-                </label>
-                <label>Categoria
-                    <select id="categoria_codigo" required></select>
+                <label>Senha
+                    <input id="login-senha" type="password" autocomplete="current-password" required
+                        placeholder="Digite sua senha">
                 </label>
                 <div class="acoes-form">
-                    <button type="submit" id="salvar">Cadastrar</button>
-                    <button type="button" id="cancelar">Cancelar edição</button>
+                    <button type="submit" id="btn-entrar">Entrar</button>
+                    <button type="submit" id="btn-cadastrar" class="btn-cadastrar">Cadastrar</button>
                 </div>
             </form>
-        </section>
-        <section class="painel">
-            <div class="linha-titulo">
-                <h2>Produtos cadastrados</h2>
-                <button id="atualizar" type="button">Atualizar lista</button>
+
+            <div class="acoes-secundarias">
+                <button type="button" id="abrir-recuperacao" class="botao-link">
+                    Esqueci minha senha
+                </button>
             </div>
-            <p id="mensagem" role="status">Carregando...</p>
-            <div class="tabela-rolagem">
-                <table>
-                    <thead><tr>
-                        <th>Código</th><th>Produto</th><th>Preço</th>
-                        <th>Qtd.</th><th>Categoria</th><th>Ações</th>
-                    </tr></thead>
-                    <tbody id="corpo-produtos"></tbody>
-                </table>
-            </div>
+
+            <p id="mensagem-login" role="status"></p>
         </section>
+
+
+
+
+
+<!-- PAINEL DE CADASTRO DE USUÁRIO -->
+<section class="painel" id="painel-cadastro" hidden>
+    <h2>Cadastrar usuário</h2>
+    <form id="form-cadastro">
+        <label>Usuário
+            <input id="cad-usuario" type="text" required placeholder="Nome de usuário">
+        </label>
+        <label>Senha
+            <input id="cad-senha" type="password" minlength="4" maxlength="255" required placeholder="Digite a senha">
+        </label>
+        <label>Nível de acesso
+            <select id="cad-nivel" required></select>
+        </label>
+        <div class="acoes-form">
+            <button type="submit" id="btn-salvar-cadastro">Salvar cadastro</button>
+            <button type="button" id="voltar-login-cadastro">Voltar</button>
+        </div>
+    </form>
+    <p id="mensagem-cadastro" role="status"></p>
+</section>
+
+
+
+
+        <!-- PAINEL DE RECUPERAÇÃO E REDEFINIÇÃO DE SENHA -->
+        <section class="painel" id="painel-recuperacao" hidden>
+            <h2>Recuperar senha</h2>
+
+            <!-- Passo 1: gera o token de 6 caracteres e salva no banco -->
+            <form id="form-gerar-token">
+                <label>Usuário
+                    <input id="rec-usuario" type="text" required placeholder="Usuário para gerar token">
+                </label>
+                <div class="acoes-form">
+                    <button type="submit" id="btn-gerar-token">Gerar token</button>
+                </div>
+            </form>
+
+            <!-- Exibe o token gerado na tela para copiar/conferir -->
+            <div id="area-token-gerado" class="caixa-token" hidden>
+                <span>Token de 6 caracteres:</span>
+                <strong id="token-exibido" class="codigo-token">------</strong>
+            </div>
+
+            <hr class="divisor-login">
+
+            <!-- Passo 2: valida o token, grava nova senha e limpa o token no banco -->
+            <form id="form-redefinir-senha">
+                <label>Token (6 caracteres)
+                    <input id="rec-token" type="text" maxlength="6" required placeholder="Ex.: 2KKOM7">
+                </label>
+                <label>Nova senha
+                    <input id="rec-nova-senha" type="password" minlength="4" maxlength="255" required
+                        placeholder="Digite a nova senha">
+                </label>
+                <div class="acoes-form">
+                    <button type="submit" id="btn-redefinir-senha">Salvar nova senha</button>
+                </div>
+            </form>
+
+            <div class="acoes-secundarias">
+                <button type="button" id="voltar-login" class="botao-link">
+                    Voltar para o login
+                </button>
+            </div>
+
+            <p id="mensagem-recuperacao" role="status"></p>
+        </section>
+
+        <!-- ÁREA PRINCIPAL DO SISTEMA (SÓ APARECE APÓS LOGIN) -->
+        <div id="area-sistema" hidden>
+            <section class="painel" id="painel-produto">
+                <h2 id="titulo-form">Cadastrar produto</h2>
+                <form id="form-produto">
+                    <label>Código
+                        <input id="codigo" type="number" min="1" required placeholder="Digite o código">
+                    </label>
+                    <label>Nome
+                        <input id="nome" type="text" maxlength="120" required placeholder="Nome do produto">
+                    </label>
+                    <label>Preço (R$)
+                        <input id="preco" type="number" min="0.01" step="0.01" required placeholder="Preço R$">
+                    </label>
+                    <label>Quantidade
+                        <input id="quantidade" type="number" min="0" step="1" required placeholder="Quantidade">
+                    </label>
+                    <label>Categoria
+                        <select id="categoria_codigo" required></select>
+                    </label>
+                    <div class="acoes-form">
+                        <button type="submit" id="salvar">Cadastrar</button>
+                        <button type="button" id="cancelar">Cancelar edição</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="painel">
+                <div class="linha-titulo">
+                    <h2>Produtos cadastrados</h2>
+                    <button id="atualizar" type="button">Atualizar lista</button>
+                </div>
+                <p id="mensagem" role="status">Carregando...</p>
+                <div class="tabela-rolagem">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Produto</th>
+                                <th>Preço</th>
+                                <th>Qtd.</th>
+                                <th>Categoria</th>
+                                <th id="coluna-acoes">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="corpo-produtos"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
     </main>
 </body>
+
 </html>
