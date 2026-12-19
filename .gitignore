@@ -1,4 +1,7 @@
-.venv/
-.env
-_pycache_/
-*.pyc
+.env 
+.venv/ 
+__pycache__/ 
+*.py[cod] 
+.pytest_cache/ 
+backup_*.sql 
+*.sql.bak
