@@ -1,16 +1,33 @@
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 
-from fastapi import FastAPI
 from categoria import Categoria
 from produto import Produto
 #from estoque_service import EstoqueService
 from repositorio_mysql import RepositorioMySQL
+from autentica_mysql import listar_niveis, novo_usuario, verificar_login
 
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
  
 app = FastAPI(title="Loja Ponto Certo")
+
+class CredenciaisUsuario(BaseModel):
+    usuario: str = Field(min_length=1, max_length=100)
+    senha: str = Field(min_length=4, max_length=255)
+
+    @field_validator("usuario")
+    @classmethod
+    def validar_usuario(cls, valor: str) -> str:
+        usuario = valor.strip()
+        if not usuario:
+            raise ValueError("Usuário não pode ficar vazio")
+        return usuario
+
+
+class UsuarioCadastro(CredenciaisUsuario):
+    nivel_id: int = Field(gt=0)
+
 
 class ProdutoDados(BaseModel):
     nome: str
@@ -70,6 +87,45 @@ def sobre():
         "versao": "1.0",
         "desenvolvedor": "Seu nome"
     }
+
+@app.get("/niveis")
+def listar_niveis_acesso():
+    return [
+        nivel
+        for nivel in listar_niveis()
+        if nivel["nome"].strip().lower() != "administrador"
+    ]
+
+@app.post("/usuarios", status_code=status.HTTP_201_CREATED)
+def cadastrar_usuario(dados: UsuarioCadastro):
+    niveis_disponiveis = listar_niveis_acesso()
+    if not any(int(nivel["id"]) == dados.nivel_id for nivel in niveis_disponiveis):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Nível de acesso inválido para cadastro público.",
+        )
+
+    try:
+        novo_usuario(dados.usuario, dados.senha, dados.nivel_id)
+    except ValueError as erro:
+        codigo = (
+            status.HTTP_409_CONFLICT
+            if "já cadastrado" in str(erro).lower()
+            else status.HTTP_400_BAD_REQUEST
+        )
+        raise HTTPException(status_code=codigo, detail=str(erro)) from erro
+
+    return {"mensagem": "Usuário cadastrado com sucesso!"}
+
+@app.post("/login")
+def login_usuario(dados: CredenciaisUsuario):
+    usuario = verificar_login(dados.usuario, dados.senha)
+    if usuario is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Usuário ou senha inválidos.",
+        )
+    return usuario
  
 # Rota criada na Aula 13
 @app.get("/produtos")

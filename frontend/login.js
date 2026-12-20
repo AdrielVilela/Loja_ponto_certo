@@ -96,6 +96,28 @@ async function carregarNiveisCadastro() {
 
         // Substitui as opções atuais pelas vindas do banco de dados
         selectCadNivel.replaceChildren();
+        if (niveis.length === 0) {
+            const opcaoVazia = document.createElement("option");
+            opcaoVazia.value = "";
+            opcaoVazia.textContent = "Nenhum nível de acesso cadastrado";
+            opcaoVazia.disabled = true;
+            opcaoVazia.selected = true;
+            selectCadNivel.appendChild(opcaoVazia);
+            setStatus(
+                mensagemCadastro,
+                "Nenhum nível de acesso cadastrado. Verifique a configuração do banco de dados.",
+                "msg-erro"
+            );
+            return;
+        }
+
+        const instrucao = document.createElement("option");
+        instrucao.value = "";
+        instrucao.textContent = "Selecione um nível de acesso";
+        instrucao.disabled = true;
+        instrucao.selected = true;
+        selectCadNivel.appendChild(instrucao);
+
         for (const nivel of niveis) {
             const opcao = document.createElement("option");
             opcao.value = nivel.id ?? nivel.codigo;

@@ -9,6 +9,24 @@ CREATE TABLE IF NOT EXISTS categorias (
     nome VARCHAR(80) NOT NULL UNIQUE
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS niveis_acesso (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(80) NOT NULL UNIQUE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS usuarios (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    usuario VARCHAR(100) NOT NULL UNIQUE,
+    senha VARCHAR(255) NOT NULL,
+    nivel_id INT NOT NULL,
+    token_recuperacao CHAR(6) NULL,
+    CONSTRAINT fk_usuario_nivel FOREIGN KEY (nivel_id)
+        REFERENCES niveis_acesso(id)
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO niveis_acesso (id, nome) VALUES
+(1, 'Funcionário');
+
 CREATE TABLE IF NOT EXISTS produtos (  
     codigo INT NOT NULL PRIMARY KEY,
     nome VARCHAR(120) NOT NULL UNIQUE,
