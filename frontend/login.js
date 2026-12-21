@@ -2,13 +2,11 @@
 const formLogin = document.querySelector("#form-login");
 const painelLogin = document.querySelector("#painel-login");
 const painelRecuperacao = document.querySelector("#painel-recuperacao");
-const painelCadastro = document.querySelector("#painel-cadastro");
-const areaSistema = document.querySelector("#area-sistema");
+const areaSistemaLogin = document.querySelector("#area-sistema");
 const sessaoAtiva = document.querySelector("#sessao-ativa");
 const identificacao = document.querySelector("#identificacao");
 const mensagemLogin = document.querySelector("#mensagem-login");
 const mensagemRecuperacao = document.querySelector("#mensagem-recuperacao");
-const mensagemCadastro = document.querySelector("#mensagem-cadastro");
 const botaoSair = document.querySelector("#sair");
 
 // Elementos do fluxo de recuperação e redefinição de senha por token de 6 caracteres
@@ -19,12 +17,6 @@ const formRedefinirSenha = document.querySelector("#form-redefinir-senha");
 const areaTokenGerado = document.querySelector("#area-token-gerado");
 const tokenExibido = document.querySelector("#token-exibido");
 const inputRecToken = document.querySelector("#rec-token");
-
-// Elementos do fluxo de cadastro de novo usuário (usando o botão #btn-cadastrar já existente)
-const btnAbrirCadastro = document.querySelector("#btn-cadastrar");
-const formCadastro = document.querySelector("#form-cadastro");
-const selectCadNivel = document.querySelector("#cad-nivel");
-const btnVoltarLoginCadastro = document.querySelector("#voltar-login-cadastro");
 
 // Extrai uma mensagem legível em texto de respostas ou erros do FastAPI (evitando [object Object])
 function extrairMensagem(dados, padrao) {
@@ -48,19 +40,21 @@ function setStatus(elemento, texto, tipo = "") {
     if (tipo) elemento.classList.add(tipo);
 }
 
-// Controla qual painel fica visível na tela ('login', 'recuperacao', 'cadastro' ou 'sistema')
+// Controla login/recuperação; após autenticar, app.js decide entre seleção e sistema.
 function mostrarPainel(qual) {
     if (painelLogin) painelLogin.hidden = qual !== "login";
     if (painelRecuperacao) painelRecuperacao.hidden = qual !== "recuperacao";
-    if (painelCadastro) painelCadastro.hidden = qual !== "cadastro";
-    if (areaSistema) areaSistema.hidden = qual !== "sistema";
+    if (areaSistemaLogin) areaSistemaLogin.hidden = true;
     if (sessaoAtiva) sessaoAtiva.hidden = qual !== "sistema";
 }
 
 // Exibe a identificação do usuário logado, abre a área do sistema e notifica o app.js
 function entrarNaSessao(dados) {
     if (identificacao) {
-        identificacao.textContent = `${dados.nivel} ${dados.usuario} logado`;
+        const escopoLoja = dados.nivel?.toLowerCase() === "administrador"
+            ? "todas as lojas"
+            : dados.loja_nome;
+        identificacao.textContent = `${dados.nivel} ${dados.usuario} · ${escopoLoja}`;
     }
     setStatus(mensagemLogin, "");
     mostrarPainel("sistema");
@@ -68,71 +62,22 @@ function entrarNaSessao(dados) {
 }
 
 // Encerra a sessão na tela, limpa o formulário de login e avisa o app.js
-function sairDaSessao() {
+async function sairDaSessao() {
+    try {
+        const resposta = await fetch("/logout", { method: "POST" });
+        if (!resposta.ok) {
+            throw new Error(`HTTP ${resposta.status}`);
+        }
+    } catch (erro) {
+        setStatus(mensagemLogin, `Não foi possível encerrar a sessão: ${erro.message}`, "msg-erro");
+        return;
+    }
+
     if (formLogin) formLogin.reset();
     if (identificacao) identificacao.textContent = "";
     setStatus(mensagemLogin, "");
     mostrarPainel("login");
     document.dispatchEvent(new CustomEvent("usuario-saiu"));
-}
-
-// Busca os níveis de acesso no backend (GET /niveis) e preenche o <select> de cadastro
-async function carregarNiveisCadastro() {
-    if (!selectCadNivel) return;
-
-    setStatus(mensagemCadastro, "Carregando níveis...");
-    try {
-        const resposta = await fetch("/niveis");
-        const niveis = await resposta.json();
-
-        if (!resposta.ok) {
-            setStatus(
-                mensagemCadastro,
-                extrairMensagem(niveis, "Não foi possível carregar os níveis."),
-                "msg-erro"
-            );
-            return;
-        }
-
-        // Substitui as opções atuais pelas vindas do banco de dados
-        selectCadNivel.replaceChildren();
-        if (niveis.length === 0) {
-            const opcaoVazia = document.createElement("option");
-            opcaoVazia.value = "";
-            opcaoVazia.textContent = "Nenhum nível de acesso cadastrado";
-            opcaoVazia.disabled = true;
-            opcaoVazia.selected = true;
-            selectCadNivel.appendChild(opcaoVazia);
-            setStatus(
-                mensagemCadastro,
-                "Nenhum nível de acesso cadastrado. Verifique a configuração do banco de dados.",
-                "msg-erro"
-            );
-            return;
-        }
-
-        const instrucao = document.createElement("option");
-        instrucao.value = "";
-        instrucao.textContent = "Selecione um nível de acesso";
-        instrucao.disabled = true;
-        instrucao.selected = true;
-        selectCadNivel.appendChild(instrucao);
-
-        for (const nivel of niveis) {
-            const opcao = document.createElement("option");
-            opcao.value = nivel.id ?? nivel.codigo;
-            opcao.textContent = nivel.nome;
-            selectCadNivel.appendChild(opcao);
-        }
-
-        setStatus(mensagemCadastro, "");
-    } catch (erro) {
-        setStatus(
-            mensagemCadastro,
-            `Erro ao buscar níveis: ${erro.message}`,
-            "msg-erro"
-        );
-    }
 }
 
 // Trata o envio do formulário de login (POST /login)
@@ -149,7 +94,13 @@ if (formLogin) {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ usuario, senha }),
             });
-            const dados = await resposta.json();
+            const textoResposta = await resposta.text();
+            let dados;
+            try {
+                dados = textoResposta ? JSON.parse(textoResposta) : {};
+            } catch {
+                dados = { detail: textoResposta || `HTTP ${resposta.status}` };
+            }
 
             if (!resposta.ok) {
                 setStatus(mensagemLogin, extrairMensagem(dados, "Usuário ou senha inválidos."), "msg-erro");
@@ -177,74 +128,6 @@ if (btnVoltarLogin) {
     btnVoltarLogin.addEventListener("click", () => {
         setStatus(mensagemRecuperacao, "");
         mostrarPainel("login");
-    });
-}
-
-// Abre o painel de cadastro ao clicar no botão #btn-cadastrar e carrega os níveis
-if (btnAbrirCadastro) {
-    btnAbrirCadastro.addEventListener("click", async (evento) => {
-        // Evita que o botão dispare o submit do formulário de login caso esteja dentro dele
-        evento.preventDefault();
-
-        setStatus(mensagemLogin, "");
-        setStatus(mensagemCadastro, "");
-        formCadastro?.reset();
-        mostrarPainel("cadastro");
-        await carregarNiveisCadastro();
-    });
-}
-
-// Volta do painel de cadastro de usuário para a tela de login
-if (btnVoltarLoginCadastro) {
-    btnVoltarLoginCadastro.addEventListener("click", () => {
-        setStatus(mensagemCadastro, "");
-        mostrarPainel("login");
-    });
-}
-
-// Envia os dados do novo usuário para POST /usuarios
-if (formCadastro) {
-    formCadastro.addEventListener("submit", async (evento) => {
-        // Impede o recarregamento padrão da página ao submeter o cadastro
-        evento.preventDefault();
-
-        const usuario = document.querySelector("#cad-usuario")?.value.trim() || "";
-        const senha = document.querySelector("#cad-senha")?.value || "";
-        const nivel_id = Number(selectCadNivel?.value);
-
-        setStatus(mensagemCadastro, "Cadastrando usuário...");
-        try {
-            const resposta = await fetch("/usuarios", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ usuario, senha, nivel_id }),
-            });
-            const dados = await resposta.json();
-
-            if (!resposta.ok) {
-                setStatus(
-                    mensagemCadastro,
-                    extrairMensagem(dados, "Não foi possível cadastrar o usuário."),
-                    "msg-erro"
-                );
-                return;
-            }
-
-            // Limpa o formulário após salvar e mantém a lista de níveis pronta para novos cadastros
-            formCadastro.reset();
-            await carregarNiveisCadastro();
-            setStatus(
-                mensagemCadastro,
-                extrairMensagem(dados, "Usuário cadastrado com sucesso!"),
-                "msg-sucesso"
-            );
-        } catch (erro) {
-            setStatus(
-                mensagemCadastro,
-                `Erro de conexão: ${erro.message}`,
-                "msg-erro"
-            );
-        }
     });
 }
 

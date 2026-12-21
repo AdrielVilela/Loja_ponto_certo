@@ -35,9 +35,11 @@ def verificar_login(usuario: str, senha: str) -> dict | None:
         cursor = conexao.cursor(dictionary=True) # cursor que retorna colunas como dicionário (ex.: linha["nivel"])
         try:
             cursor.execute(
-                """SELECT u.id, u.usuario, n.nome AS nivel
+                """SELECT u.id, u.usuario, n.nome AS nivel, u.loja_id,
+                          l.nome AS loja_nome
                    FROM usuarios AS u
                    JOIN niveis_acesso AS n ON n.id = u.nivel_id
+                   LEFT JOIN lojas AS l ON l.id = u.loja_id
                    WHERE u.usuario = %s AND u.senha = %s
                    LIMIT 1""", # busca no máximo 1 registro correspondente ao par usuário + senha
                 (usuario.strip(), senha), # remove espaços extras do usuário e protege contra SQL injection
@@ -55,7 +57,12 @@ def verificar_login(usuario: str, senha: str) -> dict | None:
 ########################################### cadastro de usuario
 
 
-def novo_usuario(usuario: str, senha: str, nivel_id: int) -> bool:
+def novo_usuario(
+    usuario: str,
+    senha: str,
+    nivel_id: int,
+    loja_id: int,
+) -> bool:
     nome_usuario = usuario.strip()
     if not nome_usuario or not senha:
         raise ValueError("Usuário e senha são obrigatórios")
@@ -65,9 +72,9 @@ def novo_usuario(usuario: str, senha: str, nivel_id: int) -> bool:
         cursor = conexao.cursor()
         try:
             cursor.execute(
-                """INSERT INTO usuarios (usuario, senha, nivel_id)
-                   VALUES (%s, %s, %s)""",
-                (nome_usuario, senha, nivel_id),
+                """INSERT INTO usuarios (usuario, senha, nivel_id, loja_id)
+                   VALUES (%s, %s, %s, %s)""",
+                (nome_usuario, senha, nivel_id, loja_id),
             )
             conexao.commit()
             return cursor.rowcount > 0
@@ -76,7 +83,7 @@ def novo_usuario(usuario: str, senha: str, nivel_id: int) -> bool:
             if erro.errno == 1062:
                 raise ValueError("Usuário já cadastrado") from erro
             if erro.errno == 1452:
-                raise ValueError("Nível de acesso inválido") from erro
+                raise ValueError("Loja ou nível de acesso inválido") from erro
             raise
         except Exception:
             conexao.rollback()

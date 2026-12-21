@@ -6,16 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Loja Ponto Certo</title>
     <link rel="stylesheet" href="/app/style.css">
-    <link rel="stylesheet" href="/app/login.css">
-    <script src="/app/login.js" defer></script>
-    <script src="/app/app.js" defer></script>
+    <script src="/app/login.js?v=admin-store-flow-2" defer></script>
+    <script src="/app/app.js?v=admin-store-flow-2" defer></script>
 
 </head>
 
 <body>
     <main class="container">
         <header>
-            <h1>Loja Ponto Certo</h1>
+            <h1>
+                <img class="logo-loja" src="/app/logo.svg" alt="" aria-hidden="true">
+                Loja Ponto Certo
+            </h1>
             <p>Cadastro e controle de produtos</p>
 
             <!-- Exibido quando o usuário estiver logado -->
@@ -27,6 +29,7 @@
 
         <!-- PAINEL DE LOGIN -->
         <section class="painel" id="painel-login">
+            <p class="login-etiqueta">Portal de acesso</p>
             <h2>Acessar sistema</h2>
             <form id="form-login">
                 <label>Usuário
@@ -39,7 +42,6 @@
                 </label>
                 <div class="acoes-form">
                     <button type="submit" id="btn-entrar">Entrar</button>
-                    <button type="submit" id="btn-cadastrar" class="btn-cadastrar">Cadastrar</button>
                 </div>
             </form>
 
@@ -52,30 +54,6 @@
             <p id="mensagem-login" role="status"></p>
         </section>
 
-
-
-
-
-<!-- PAINEL DE CADASTRO DE USUÁRIO -->
-<section class="painel" id="painel-cadastro" hidden>
-    <h2>Cadastrar usuário</h2>
-    <form id="form-cadastro">
-        <label>Usuário
-            <input id="cad-usuario" type="text" required placeholder="Nome de usuário">
-        </label>
-        <label>Senha
-            <input id="cad-senha" type="password" minlength="4" maxlength="255" required placeholder="Digite a senha">
-        </label>
-        <label>Nível de acesso
-            <select id="cad-nivel" required></select>
-        </label>
-        <div class="acoes-form">
-            <button type="submit" id="btn-salvar-cadastro">Salvar cadastro</button>
-            <button type="button" id="voltar-login-cadastro">Voltar</button>
-        </div>
-    </form>
-    <p id="mensagem-cadastro" role="status"></p>
-</section>
 
 
 
@@ -126,53 +104,246 @@
         </section>
 
         <!-- ÁREA PRINCIPAL DO SISTEMA (SÓ APARECE APÓS LOGIN) -->
+        <section class="painel seletor-lojas" id="seletor-lojas" hidden>
+            <p class="etiqueta-secao">ACESSO DA REDE</p>
+            <h2>Escolha as lojas</h2>
+            <p class="texto-seletor-lojas">
+                Selecione uma ou mais lojas para abrir o estoque e os cadastros correspondentes.
+            </p>
+            <div class="acoes-selecao-lojas">
+                <button id="selecionar-todas-lojas" class="botao-contorno" type="button">
+                    Selecionar todas
+                </button>
+                <button id="limpar-lojas" class="botao-contorno" type="button">
+                    Limpar seleção
+                </button>
+            </div>
+            <div id="lista-selecao-lojas" class="lista-selecao-lojas"></div>
+            <p id="mensagem-selecao-lojas" role="status"></p>
+            <div class="acoes-selecao-lojas">
+                <button id="abrir-lojas-selecionadas" type="button">Continuar para o painel</button>
+                <button id="voltar-painel" class="botao-contorno" type="button" hidden>
+                    Voltar sem alterar
+                </button>
+            </div>
+        </section>
+
         <div id="area-sistema" hidden>
-            <section class="painel" id="painel-produto">
-                <h2 id="titulo-form">Cadastrar produto</h2>
-                <form id="form-produto">
-                    <label>Código
-                        <input id="codigo" type="number" min="1" required placeholder="Digite o código">
-                    </label>
-                    <label>Nome
-                        <input id="nome" type="text" maxlength="120" required placeholder="Nome do produto">
-                    </label>
-                    <label>Preço (R$)
-                        <input id="preco" type="number" min="0.01" step="0.01" required placeholder="Preço R$">
-                    </label>
-                    <label>Quantidade
-                        <input id="quantidade" type="number" min="0" step="1" required placeholder="Quantidade">
-                    </label>
-                    <label>Categoria
-                        <select id="categoria_codigo" required></select>
-                    </label>
-                    <div class="acoes-form">
-                        <button type="submit" id="salvar">Cadastrar</button>
-                        <button type="button" id="cancelar">Cancelar edição</button>
-                    </div>
-                </form>
+            <section class="dashboard-intro" aria-labelledby="titulo-dashboard">
+                <div>
+                    <p class="etiqueta-secao">PAINEL DE CONTROLE</p>
+                    <h2 id="titulo-dashboard">Visão geral do estoque</h2>
+                    <p id="resumo-selecao-lojas">Acompanhe seus produtos e mantenha a operação em dia.</p>
+                </div>
+                <div class="acoes-atalho">
+                    <button id="atalho-cadastrar" type="button" hidden>Novo produto</button>
+                    <button id="atalho-trocar-lojas" class="botao-contorno" type="button" hidden>
+                        Trocar lojas
+                    </button>
+                </div>
             </section>
 
-            <section class="painel">
+            <nav class="abas-sistema" aria-label="Seções do sistema">
+                <button class="aba-sistema ativa" type="button" data-aba="estoque" aria-pressed="true">
+                    Estoque
+                </button>
+                <button class="aba-sistema" type="button" data-aba="produtos" aria-pressed="false">
+                    Produtos
+                </button>
+                <button id="aba-administracao" class="aba-sistema" type="button"
+                    data-aba="administracao" aria-pressed="false" hidden>
+                    Administração
+                </button>
+            </nav>
+
+            <section id="visao-estoque" class="visao-sistema">
+            <section class="resumo-grid" aria-label="Resumo do estoque">
+                <article class="cartao-resumo">
+                    <span class="icone-resumo" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M8 5.5h8a2 2 0 0 1 2 2v12H6v-12a2 2 0 0 1 2-2Z" />
+                            <path d="M9 5.5V4a3 3 0 0 1 6 0v1.5M9 11h6M9 15h6" />
+                        </svg>
+                    </span>
+                    <p>Produtos cadastrados</p>
+                    <strong id="total-produtos">0</strong>
+                    <span>itens no catálogo</span>
+                </article>
+                <article class="cartao-resumo">
+                    <span class="icone-resumo" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
+                            <path d="m4.5 7.7 7.5 4.2 7.5-4.2M12 12v8.5" />
+                        </svg>
+                    </span>
+                    <p>Unidades em estoque</p>
+                    <strong id="total-unidades">0</strong>
+                    <span>somando todos os produtos</span>
+                </article>
+                <article class="cartao-resumo">
+                    <span class="icone-resumo" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none">
+                            <path d="M12 3v18M17 7.5c0-1.7-2.2-3-5-3S7 5.8 7 7.5s2.2 3 5 3 5 1.3 5 3-2.2 3-5 3-5-1.3-5-3" />
+                        </svg>
+                    </span>
+                    <p>Valor em estoque</p>
+                    <strong id="valor-total">R$ 0,00</strong>
+                    <span>com base nos preços cadastrados</span>
+                </article>
+            </section>
+
+            <section class="painel" id="secao-produtos">
                 <div class="linha-titulo">
                     <h2>Produtos cadastrados</h2>
+                </div>
+                <div class="controles-lista">
+                    <div class="busca-e-filtros">
+                        <label class="campo-busca" for="busca-produtos">
+                            Buscar por nome, código ou categoria
+                            <input id="busca-produtos" type="search"
+                                placeholder="Ex.: caderno, 105 ou papelaria" autocomplete="off">
+                        </label>
+                        <div class="filtros-status" role="group" aria-label="Filtrar produtos por disponibilidade">
+                            <button class="filtro-status ativo" type="button" data-filtro="todos" aria-pressed="true">Todos</button>
+                            <button class="filtro-status" type="button" data-filtro="disponivel" aria-pressed="false">Disponíveis</button>
+                            <button class="filtro-status" type="button" data-filtro="esgotado" aria-pressed="false">Esgotados</button>
+                        </div>
+                    </div>
                     <button id="atualizar" type="button">Atualizar lista</button>
                 </div>
+                <label class="ordenacao-mobile" for="ordenacao-mobile">
+                    Ordenar produtos
+                    <select id="ordenacao-mobile">
+                        <option value="codigo">Código</option>
+                        <option value="nome">Produto</option>
+                        <option value="preco">Preço</option>
+                        <option value="quantidade">Quantidade</option>
+                        <option value="status">Status</option>
+                        <option value="categoria">Categoria</option>
+                        <option value="loja">Loja</option>
+                    </select>
+                </label>
                 <p id="mensagem" role="status">Carregando...</p>
                 <div class="tabela-rolagem">
                     <table>
                         <thead>
                             <tr>
-                                <th>Código</th>
-                                <th>Produto</th>
-                                <th>Preço</th>
-                                <th>Qtd.</th>
-                                <th>Categoria</th>
+                                <th aria-sort="ascending">
+                                    <button class="ordenar-coluna" data-campo="codigo" type="button">
+                                        Código <span class="indicador-ordenacao" aria-hidden="true">↑</span>
+                                    </button>
+                                </th>
+                                <th>
+                                    <button class="ordenar-coluna" data-campo="nome" type="button">
+                                        Produto <span class="indicador-ordenacao" aria-hidden="true">↕</span>
+                                    </button>
+                                </th>
+                                <th>
+                                    <button class="ordenar-coluna" data-campo="preco" type="button">
+                                        Preço <span class="indicador-ordenacao" aria-hidden="true">↕</span>
+                                    </button>
+                                </th>
+                                <th>
+                                    <button class="ordenar-coluna" data-campo="quantidade" type="button">
+                                        Qtd. <span class="indicador-ordenacao" aria-hidden="true">↕</span>
+                                    </button>
+                                </th>
+                                <th>
+                                    <button class="ordenar-coluna" data-campo="status" type="button">
+                                        Status <span class="indicador-ordenacao" aria-hidden="true">↕</span>
+                                    </button>
+                                </th>
+                                <th>
+                                    <button class="ordenar-coluna" data-campo="categoria" type="button">
+                                        Categoria <span class="indicador-ordenacao" aria-hidden="true">↕</span>
+                                    </button>
+                                </th>
+                                <th>
+                                    <button class="ordenar-coluna" data-campo="loja" type="button">
+                                        Loja <span class="indicador-ordenacao" aria-hidden="true">↕</span>
+                                    </button>
+                                </th>
                                 <th id="coluna-acoes">Ações</th>
                             </tr>
                         </thead>
                         <tbody id="corpo-produtos"></tbody>
                     </table>
                 </div>
+            </section>
+            </section>
+
+            <section id="visao-produtos" class="visao-sistema" hidden>
+                <section class="painel" id="painel-produto">
+                    <h2 id="titulo-form">Cadastrar produto</h2>
+                    <form id="form-produto">
+                        <label>Código
+                            <input id="codigo" type="number" min="1" required placeholder="Digite o código">
+                        </label>
+                        <label>Nome
+                            <input id="nome" type="text" maxlength="120" required placeholder="Nome do produto">
+                        </label>
+                        <label>Preço (R$)
+                            <input id="preco" type="number" min="0.01" step="0.01" required placeholder="Preço R$">
+                        </label>
+                        <label>Quantidade
+                            <input id="quantidade" type="number" min="0" step="1" required placeholder="Quantidade">
+                        </label>
+                        <label id="campo-loja-produto" hidden>Loja
+                            <select id="produto-loja"></select>
+                        </label>
+                        <label>Categoria
+                            <select id="categoria_codigo" required></select>
+                        </label>
+                        <div class="acoes-form">
+                            <button type="submit" id="salvar">Cadastrar</button>
+                            <button type="button" id="cancelar">Cancelar edição</button>
+                        </div>
+                    </form>
+                </section>
+            </section>
+
+            <section id="visao-administracao" class="visao-sistema" hidden>
+                <section class="painel" id="painel-rede">
+                    <h2>Administração da rede</h2>
+                    <div class="admin-grid">
+                        <form id="form-loja" class="form-admin">
+                            <h3>Cadastrar loja</h3>
+                            <label>Nome da loja
+                                <input id="nova-loja-nome" type="text" maxlength="120" required
+                                    placeholder="Ex.: Loja Centro">
+                            </label>
+                            <label>Localização
+                                <input id="nova-loja-localizacao" type="text" maxlength="180" required
+                                    placeholder="Cidade, bairro ou endereço">
+                            </label>
+                            <div class="acoes-form">
+                                <button type="submit">Adicionar loja</button>
+                            </div>
+                            <p id="mensagem-loja" role="status"></p>
+                        </form>
+                        <form id="form-usuario" class="form-admin">
+                            <h3>Cadastrar funcionário</h3>
+                            <label>Usuário
+                                <input id="novo-usuario" type="text" maxlength="100" required
+                                    placeholder="Nome de usuário">
+                            </label>
+                            <label>Senha
+                                <input id="nova-senha" type="password" minlength="4" maxlength="255" required
+                                    placeholder="Crie uma senha">
+                            </label>
+                            <label>Nível de acesso
+                                <select id="novo-nivel" required></select>
+                            </label>
+                            <label>Loja vinculada
+                                <select id="nova-conta-loja" required></select>
+                            </label>
+                            <div class="acoes-form">
+                                <button type="submit">Criar conta</button>
+                            </div>
+                            <p id="mensagem-usuario" role="status"></p>
+                        </form>
+                    </div>
+                </section>
             </section>
         </div>
     </main>

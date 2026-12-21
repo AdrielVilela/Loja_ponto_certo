@@ -1,4 +1,6 @@
-from fastapi import FastAPI, HTTPException, status
+import secrets
+import time
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field, field_validator
 
 from categoria import Categoria
@@ -11,6 +13,110 @@ from pathlib import Path
 from fastapi.staticfiles import StaticFiles
  
 app = FastAPI(title="Loja Ponto Certo")
+app.state.sessoes = {}
+COOKIE_SESSAO = "loja_sessao"
+DURACAO_SESSAO = 8 * 60 * 60
+
+
+def usuario_autenticado(request: Request) -> dict:
+    token = request.cookies.get(COOKIE_SESSAO)
+    sessao = app.state.sessoes.get(token)
+    if sessao is None or sessao["expira_em"] <= time.time():
+        if token:
+            app.state.sessoes.pop(token, None)
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Faça login para continuar.",
+        )
+    return sessao["usuario"]
+
+
+def exigir_gerente_ou_administrador(
+    usuario: dict = Depends(usuario_autenticado),
+) -> dict:
+    nivel = str(usuario.get("nivel", "")).strip().casefold()
+    if nivel not in {"gerente", "administrador"}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Seu nível de acesso não permite esta operação.",
+        )
+    return usuario
+
+
+def exigir_administrador(
+    usuario: dict = Depends(usuario_autenticado),
+) -> dict:
+    if str(usuario.get("nivel", "")).strip().casefold() != "administrador":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Somente um administrador pode gerenciar a rede de lojas.",
+        )
+    return usuario
+
+
+def obter_loja_autorizada(
+    usuario: dict,
+    loja_solicitada: int | None = None,
+    *,
+    permitir_todas: bool = False,
+) -> int | None:
+    if str(usuario.get("nivel", "")).strip().casefold() == "administrador":
+        if loja_solicitada is None:
+            if permitir_todas:
+                return None
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Selecione uma loja para esta operação.",
+            )
+        if estoque.buscar_loja(loja_solicitada) is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Loja não encontrada.",
+            )
+        return loja_solicitada
+
+    loja_id = usuario.get("loja_id")
+    if loja_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Sua conta não está vinculada a uma loja.",
+        )
+    loja_id = int(loja_id)
+    if loja_solicitada is not None and loja_solicitada != loja_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Você só pode acessar os dados da sua loja.",
+        )
+    return loja_id
+
+
+def obter_lojas_autorizadas(
+    usuario: dict,
+    lojas_solicitadas: list[int] | None,
+) -> list[int] | None:
+    nivel = str(usuario.get("nivel", "")).strip().casefold()
+    if nivel == "administrador":
+        if lojas_solicitadas is None:
+            return None
+        lojas = sorted(set(lojas_solicitadas))
+        for loja_id in lojas:
+            if estoque.buscar_loja(loja_id) is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Loja não encontrada.",
+                )
+        return lojas
+
+    loja_id = obter_loja_autorizada(usuario)
+    if lojas_solicitadas is not None and any(
+        solicitada != loja_id for solicitada in lojas_solicitadas
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Você só pode acessar os dados da sua loja.",
+        )
+    return [loja_id]
+
 
 class CredenciaisUsuario(BaseModel):
     usuario: str = Field(min_length=1, max_length=100)
@@ -27,6 +133,20 @@ class CredenciaisUsuario(BaseModel):
 
 class UsuarioCadastro(CredenciaisUsuario):
     nivel_id: int = Field(gt=0)
+    loja_id: int = Field(gt=0)
+
+
+class LojaCadastro(BaseModel):
+    nome: str = Field(min_length=2, max_length=120)
+    localizacao: str = Field(min_length=2, max_length=180)
+
+    @field_validator("nome", "localizacao")
+    @classmethod
+    def validar_texto_loja(cls, valor: str) -> str:
+        texto = valor.strip()
+        if len(texto) < 2:
+            raise ValueError("Informe um nome e uma localização válidos")
+        return texto
 
 
 class ProdutoDados(BaseModel):
@@ -34,6 +154,7 @@ class ProdutoDados(BaseModel):
     preco: float = Field(gt=0)
     quantidade: int = Field(ge=0)
     categoria_codigo: int = Field(gt=0)
+    loja_id: int | None = Field(default=None, gt=0)
     @field_validator("nome")
     @classmethod
     def validar_nome(cls, valor: str) -> str:
@@ -64,12 +185,15 @@ categorias = {
 # com informações que o FastAPI pode enviar como JSON.
 def produto_para_dict(produto):
     return {
+        "id": produto.produto_id,
         "codigo": produto.codigo,
         "nome": produto.nome,
         "preco": produto.preco,
         "quantidade": produto.quantidade,
         "categoria": produto.categoria.nome,
         "categoria_codigo": produto.categoria.codigo,
+        "loja_id": produto.loja_id,
+        "loja": produto.loja_nome,
     }
 
 @app.get("/")
@@ -89,24 +213,43 @@ def sobre():
     }
 
 @app.get("/niveis")
+def niveis_disponiveis_para_administrador(
+    _: dict = Depends(exigir_administrador),
+):
+    return listar_niveis_acesso()
+
+
 def listar_niveis_acesso():
     return [
         nivel
         for nivel in listar_niveis()
-        if nivel["nome"].strip().lower() != "administrador"
+        if nivel["nome"].strip().casefold() in {"funcionário", "gerente"}
     ]
 
 @app.post("/usuarios", status_code=status.HTTP_201_CREATED)
-def cadastrar_usuario(dados: UsuarioCadastro):
+def cadastrar_usuario(
+    dados: UsuarioCadastro,
+    _: dict = Depends(exigir_administrador),
+):
     niveis_disponiveis = listar_niveis_acesso()
     if not any(int(nivel["id"]) == dados.nivel_id for nivel in niveis_disponiveis):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Nível de acesso inválido para cadastro público.",
+            detail="O administrador só pode criar funcionários ou gerentes.",
+        )
+    if estoque.buscar_loja(dados.loja_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Loja não encontrada.",
         )
 
     try:
-        novo_usuario(dados.usuario, dados.senha, dados.nivel_id)
+        novo_usuario(
+            dados.usuario,
+            dados.senha,
+            dados.nivel_id,
+            dados.loja_id,
+        )
     except ValueError as erro:
         codigo = (
             status.HTTP_409_CONFLICT
@@ -117,27 +260,101 @@ def cadastrar_usuario(dados: UsuarioCadastro):
 
     return {"mensagem": "Usuário cadastrado com sucesso!"}
 
+@app.get("/lojas")
+def listar_lojas(usuario: dict = Depends(usuario_autenticado)):
+    nivel = str(usuario.get("nivel", "")).strip().casefold()
+    if nivel == "administrador":
+        return estoque.listar_lojas()
+
+    loja_id = obter_loja_autorizada(usuario)
+    loja = estoque.buscar_loja(loja_id)
+    if loja is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Loja não encontrada.",
+        )
+    return [loja]
+
+
+@app.post("/lojas", status_code=status.HTTP_201_CREATED)
+def cadastrar_loja(
+    dados: LojaCadastro,
+    _: dict = Depends(exigir_administrador),
+):
+    try:
+        loja_id = estoque.criar_loja(dados.nome, dados.localizacao)
+    except ValueError as erro:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(erro),
+        ) from erro
+    loja = estoque.buscar_loja(loja_id)
+    if loja is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="A loja foi criada, mas não foi possível carregá-la.",
+        )
+    return loja
+
 @app.post("/login")
-def login_usuario(dados: CredenciaisUsuario):
+def login_usuario(
+    dados: CredenciaisUsuario,
+    request: Request,
+    response: Response,
+):
     usuario = verificar_login(dados.usuario, dados.senha)
     if usuario is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Usuário ou senha inválidos.",
         )
+
+    agora = time.time()
+    for token, sessao in list(app.state.sessoes.items()):
+        if sessao["expira_em"] <= agora:
+            app.state.sessoes.pop(token, None)
+
+    token = secrets.token_urlsafe(32)
+    app.state.sessoes[token] = {
+        "usuario": usuario,
+        "expira_em": agora + DURACAO_SESSAO,
+    }
+    response.set_cookie(
+        COOKIE_SESSAO,
+        token,
+        max_age=DURACAO_SESSAO,
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+        path="/",
+    )
     return usuario
+
+
+@app.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout_usuario(request: Request, response: Response):
+    token = request.cookies.get(COOKIE_SESSAO)
+    if token:
+        app.state.sessoes.pop(token, None)
+    response.delete_cookie(COOKIE_SESSAO, path="/")
  
-# Rota criada na Aula 13
 @app.get("/produtos")
-def listar_produtos():
-    resposta = []
-    for produto in estoque.listar():
-        resposta.append(produto_para_dict(produto))
-    return resposta
+def listar_produtos(
+    loja_id: list[int] | None = Query(default=None),
+    usuario: dict = Depends(usuario_autenticado),
+):
+    lojas_autorizadas = obter_lojas_autorizadas(usuario, loja_id)
+    return [
+        produto_para_dict(produto)
+        for produto in estoque.listar(lojas_autorizadas)
+    ]
 
 @app.post("/produtos", status_code=status.HTTP_201_CREATED)
-def cadastrar_produto(dados: ProdutoEntrada):
-
+def cadastrar_produto(
+    dados: ProdutoEntrada,
+    usuario: dict = Depends(exigir_gerente_ou_administrador),
+):
+    loja_id = obter_loja_autorizada(usuario, dados.loja_id)
     categoria = categorias.get(dados.categoria_codigo)
 
     if categoria is None:
@@ -146,8 +363,7 @@ def cadastrar_produto(dados: ProdutoEntrada):
             detail="Categoria inválida"
         )
 
-    # Validação adicionada na Aula 18
-    if estoque.nome_ja_existe(dados.nome):
+    if estoque.nome_ja_existe(dados.nome, loja_id):
         raise HTTPException(
             status_code=409,
             detail="Nome já cadastrado"
@@ -158,45 +374,61 @@ def cadastrar_produto(dados: ProdutoEntrada):
         dados.preco,
         dados.quantidade,
         dados.codigo,
-        categoria
+        categoria,
+        loja_id=loja_id,
     )
 
     try:
         estoque.cadastrar(novo)
-
     except ValueError as erro:
         raise HTTPException(
             status_code=409,
             detail=str(erro)
         ) from erro
 
+    loja = estoque.buscar_loja(loja_id)
+    novo.loja_nome = loja["nome"]
     return produto_para_dict(novo)
 
-@app.get("/produtos/{codigo}")
-def buscar_produto(codigo: int):
-       try:
-        produto = estoque.buscar(codigo)
-       except ValueError as erro:
+
+@app.get("/produtos/{produto_id}")
+def buscar_produto(
+    produto_id: int,
+    usuario: dict = Depends(usuario_autenticado),
+):
+    loja_id = obter_loja_autorizada(usuario, permitir_todas=True)
+    try:
+        produto = estoque.buscar_por_id(produto_id, loja_id)
+    except ValueError as erro:
         raise HTTPException(
             status_code=404,
             detail=str(erro)
         ) from erro
-       return produto_para_dict(produto)
+    return produto_para_dict(produto)
 
-@app.put("/produtos/{codigo}")
-def atualizar_produto(codigo: int, dados: ProdutoAtualizacao):
-
-    # Verifica se o produto existe
+@app.put("/produtos/{produto_id}")
+def atualizar_produto(
+    produto_id: int,
+    dados: ProdutoAtualizacao,
+    usuario: dict = Depends(usuario_autenticado),
+):
+    loja_atual = obter_loja_autorizada(usuario, permitir_todas=True)
     try:
-        estoque.buscar(codigo)
-
+        produto_existente = estoque.buscar_por_id(produto_id, loja_atual)
     except ValueError as erro:
         raise HTTPException(
             status_code=404,
             detail=str(erro)
         ) from erro
 
-    # Verifica se a categoria existe
+    if str(usuario.get("nivel", "")).strip().casefold() == "administrador":
+        loja_destino = obter_loja_autorizada(
+            usuario,
+            dados.loja_id or produto_existente.loja_id,
+        )
+    else:
+        loja_destino = obter_loja_autorizada(usuario, dados.loja_id)
+
     categoria = categorias.get(dados.categoria_codigo)
 
     if categoria is None:
@@ -205,37 +437,50 @@ def atualizar_produto(codigo: int, dados: ProdutoAtualizacao):
             detail="Categoria inválida"
         )
 
-    # NOVO: validação da Aula 18
     if estoque.nome_ja_existe(
         dados.nome,
-        ignorar_codigo=codigo
+        loja_destino,
+        ignorar_id=produto_id,
     ):
         raise HTTPException(
             status_code=409,
             detail="Nome já cadastrado"
         )
 
-    # Cria o produto com as informações atualizadas
     atualizado = Produto(
         dados.nome,
         dados.preco,
         dados.quantidade,
-        codigo,
-        categoria
+        produto_existente.codigo,
+        categoria,
+        produto_id=produto_id,
+        loja_id=loja_destino,
     )
 
-    # Substitui o produto antigo pelo atualizado
-    estoque.atualizar(atualizado)
+    try:
+        estoque.atualizar(atualizado)
+    except ValueError as erro:
+        raise HTTPException(
+            status_code=409,
+            detail=str(erro),
+        ) from erro
+
+    loja = estoque.buscar_loja(loja_destino)
+    atualizado.loja_nome = loja["nome"]
 
     return produto_para_dict(atualizado)
 
 @app.delete(
-    "/produtos/{codigo}",
+    "/produtos/{produto_id}",
     status_code=status.HTTP_204_NO_CONTENT
 )
-def excluir_produto(codigo: int):
+def excluir_produto(
+    produto_id: int,
+    usuario: dict = Depends(exigir_gerente_ou_administrador),
+):
+    loja_id = obter_loja_autorizada(usuario, permitir_todas=True)
     try:
-        estoque.remover(codigo)
+        estoque.remover_por_id(produto_id, loja_id)
     except ValueError as erro:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -253,8 +498,9 @@ def listar_categorias():
     ]
 
 @app.get("/resumo")
-def resumo_estoque():
-    produtos = estoque.listar()
+def resumo_estoque(usuario: dict = Depends(usuario_autenticado)):
+    loja_id = obter_loja_autorizada(usuario, permitir_todas=True)
+    produtos = estoque.listar(loja_id)
     return {
         "total_produtos": len(produtos),
         "total_unidades": sum(p.quantidade for p in produtos),

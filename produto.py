@@ -1,10 +1,23 @@
 class Produto:
-    def __init__(self, nome, preco, quantidade, codigo, categoria):
+    def __init__(
+        self,
+        nome,
+        preco,
+        quantidade,
+        codigo,
+        categoria,
+        produto_id=None,
+        loja_id=None,
+        loja_nome=None,
+    ):
         self.nome = nome
         self._preco = 0
         self._quantidade = 0
         self.codigo = codigo
         self.categoria = categoria
+        self.produto_id = produto_id
+        self.loja_id = loja_id
+        self.loja_nome = loja_nome
         
         self.preco = preco
 

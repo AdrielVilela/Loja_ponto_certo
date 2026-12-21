@@ -1,5 +1,6 @@
 -- Carga opcional: SOMENTE DADOS DE DEMONSTRAÇÃO. 
 USE loja_ponto_certo;
+SET NAMES utf8mb4;
 INSERT IGNORE INTO categorias (codigo, nome) VALUES
 (1, 'Papelaria'), (2, 'Informática');
 
