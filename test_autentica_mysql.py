@@ -18,6 +18,8 @@ class CursorFalso:
             self.resultado = (2,)
         elif "FROM usuarios WHERE nivel_id" in consulta:
             self.resultado = (1,) if self.administrador_existente else None
+        elif "FROM usuarios WHERE usuario" in consulta:
+            self.resultado = None
         elif "INSERT INTO usuarios" in consulta:
             self.insercao = (consulta, parametros)
 
@@ -100,6 +102,18 @@ class AutenticacaoTests(unittest.TestCase):
 
         self.assertIsNone(conexao.cursor_falso.insercao)
         self.assertTrue(conexao.revertida)
+        self.assertTrue(conexao.fechada)
+
+    def test_conta_administradora_fixa_pode_ser_garantida(self):
+        conexao = ConexaoFalsa()
+        with patch.object(autentica, "conectar", return_value=conexao):
+            autentica.garantir_conta_administradora("ContaADM", "123456")
+
+        consulta, parametros = conexao.cursor_falso.insercao
+        self.assertIn("INSERT INTO usuarios", consulta)
+        self.assertEqual(parametros[0], "ContaADM")
+        self.assertTrue(autentica._verificar_senha("123456", parametros[1]))
+        self.assertTrue(conexao.confirmada)
         self.assertTrue(conexao.fechada)
 
 

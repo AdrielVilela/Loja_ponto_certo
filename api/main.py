@@ -1,5 +1,6 @@
 import secrets
 import time
+from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field, field_validator
 
@@ -7,12 +8,24 @@ from categoria import Categoria
 from produto import Produto
 #from estoque_service import EstoqueService
 from repositorio_mysql import RepositorioMySQL
-from autentica_mysql import listar_niveis, novo_usuario, verificar_login
+from autentica_mysql import (
+    garantir_conta_administradora,
+    listar_niveis,
+    novo_usuario,
+    verificar_login,
+)
 
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
  
-app = FastAPI(title="Loja Ponto Certo")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    garantir_conta_administradora("ContaADM", "123456")
+    yield
+
+
+app = FastAPI(title="Loja Ponto Certo", lifespan=lifespan)
 app.state.sessoes = {}
 COOKIE_SESSAO = "loja_sessao"
 DURACAO_SESSAO = 8 * 60 * 60

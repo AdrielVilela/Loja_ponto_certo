@@ -224,6 +224,62 @@ def criar_administrador_inicial(usuario: str, senha: str) -> None:
         conexao.close()
 
 
+def garantir_conta_administradora(usuario: str, senha: str) -> None:
+    nome_usuario = usuario.strip()
+    if not nome_usuario or len(nome_usuario) > 100:
+        raise ValueError("Informe um usuário válido, com até 100 caracteres")
+    if len(senha) < 4 or len(senha) > 255:
+        raise ValueError("A senha deve ter entre 4 e 255 caracteres")
+
+    conexao = conectar()
+    try:
+        cursor = conexao.cursor()
+        try:
+            cursor.execute(
+                """SELECT id FROM niveis_acesso
+                   WHERE LOWER(TRIM(nome)) = 'administrador'
+                   LIMIT 1"""
+            )
+            nivel = cursor.fetchone()
+            if nivel is None:
+                raise RuntimeError(
+                    "O nível Administrador não existe; inicialize a estrutura do banco primeiro."
+                )
+            nivel_id = nivel[0]
+
+            cursor.execute(
+                "SELECT id FROM usuarios WHERE usuario = %s LIMIT 1",
+                (nome_usuario,),
+            )
+            usuario_existente = cursor.fetchone()
+
+            senha_hash = _senha_hash(senha)
+            if usuario_existente is None:
+                cursor.execute(
+                    """INSERT INTO usuarios (usuario, senha, nivel_id, loja_id)
+                       VALUES (%s, %s, %s, NULL)""",
+                    (nome_usuario, senha_hash, nivel_id),
+                )
+            else:
+                cursor.execute(
+                    """UPDATE usuarios
+                       SET senha = %s, nivel_id = %s, loja_id = NULL
+                       WHERE id = %s""",
+                    (senha_hash, nivel_id, usuario_existente[0]),
+                )
+            conexao.commit()
+        except mysql.connector.IntegrityError as erro:
+            conexao.rollback()
+            raise
+        except Exception:
+            conexao.rollback()
+            raise
+        finally:
+            cursor.close()
+    finally:
+        conexao.close()
+
+
 #######################Recuperação de Senha ###########################
 # aqui é importante devido ao fato que a recuperação é um UPDATE na tabela usuarios em caso de perda de senha
 # e temos que dar o minimo de segurança possível
