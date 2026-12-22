@@ -9,9 +9,11 @@ from produto import Produto
 #from estoque_service import EstoqueService
 from repositorio_mysql import RepositorioMySQL
 from autentica_mysql import (
+    criar_token_recuperacao,
     garantir_conta_administradora,
     listar_niveis,
     novo_usuario,
+    redefinir_senha,
     verificar_login,
 )
 
@@ -129,6 +131,16 @@ def obter_lojas_autorizadas(
             detail="Você só pode acessar os dados da sua loja.",
         )
     return [loja_id]
+
+class RecuperacaoEntrada(BaseModel):
+    usuario: str
+
+
+class RedefinirSenhaEntrada(BaseModel):
+    usuario: str
+    token: str
+    nova_senha: str = Field(min_length=4, max_length=255)
+
 
 
 class CredenciaisUsuario(BaseModel):
@@ -521,6 +533,33 @@ def resumo_estoque(usuario: dict = Depends(usuario_autenticado)):
             sum(p.valor_total() for p in produtos), 2
         ),
     }
+
+@app.post("/recuperar-senha")
+def recuperar_senha(dados: RecuperacaoEntrada):
+    token = criar_token_recuperacao(dados.usuario)
+    if token is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Usuário não encontrado",
+        )
+    return {
+        "mensagem": "Token gerado com sucesso",
+        "token": token,
+    }
+
+
+@app.post("/redefinir-senha")
+def confirmar_redefinicao(dados: RedefinirSenhaEntrada):
+    ok = redefinir_senha(dados.usuario, dados.token, dados.nova_senha)
+    if not ok:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Usuário ou token inválido",
+        )
+    return {
+        "mensagem": "Senha gravada com sucesso! Token autenticado.",
+    }
+
 
 # Disponibilizar a pasta frontend na URL /app/
 PASTA_FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
